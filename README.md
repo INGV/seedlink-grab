@@ -9,17 +9,6 @@ Download time windows of miniSEED from a SeedLink station and plot the waveforms
 Built for the Nanometrics Centaur embedded SeedLink server (multi-station handshake),
 reached through a local SSH tunnel.
 
-## Prerequisite: the SSH tunnel
-
-The container talks to the station through a tunnel running on the host:
-
-```bash
-ssh -N -L 18000:basiluzzo.dyn.ingv.it:18000 valentino@goose.int.ingv.it
-```
-
-The tunnel binds `127.0.0.1:18000` on the host; the container reaches it via
-`host.docker.internal` (default `SEEDLINK_HOST`).
-
 ## Build
 
 ```bash
@@ -32,7 +21,6 @@ Window is `origin - before` to `origin + after` (seconds). `--plot` renders a PN
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-    --add-host=host.docker.internal:host-gateway \
     seedlink-grab download \
     --origin 2026-06-13T17:28:12 --before 10 --after 30 --plot
 ```
@@ -62,7 +50,6 @@ the tool splits the SeedLink stream by channel (ObsPy) and writes one file each.
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-    --add-host=host.docker.internal:host-gateway \
     seedlink-grab download-channels \
     --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
     --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
