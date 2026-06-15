@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Downloaded data (bind-mount target) and generated plots
+data/*
+!data/.gitkeep
+*.mseed
+*.png
+
+# OS / editor
+.DS_Store
+
+# Assistant / local working files
+.claude/
+CLAUDE.md
+CONTEXT.md
