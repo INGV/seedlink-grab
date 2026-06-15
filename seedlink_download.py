@@ -86,15 +86,45 @@ def parse_iso(s):
     return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
 
 
+def split_channels(s):
+    """Split a channel argument into codes; accepts ',' or '.' as separators.
+
+    e.g. "HHZ,HHN,HHE" or "HHZ.HHN" -> ["HHZ", "HHN", "HHE"] / ["HHZ", "HHN"].
+    """
+    return [c.strip() for c in s.replace(".", ",").split(",") if c.strip()]
+
+
+def safe_loc(loc):
+    """Filesystem-friendly location token: a blank location becomes '--'."""
+    loc = (loc or "").strip()
+    return loc if loc not in ("", "--") else "--"
+
+
+def selector(loc, cha):
+    """Build a SeedLink selector from a location and channel code.
+
+    SeedLink concatenates the (2-char) location and (3-char) channel codes, e.g.
+    loc="00", cha="HHZ" -> "00HHZ". A blank/omitted location yields a bare channel
+    code, which the server matches against any location.
+    """
+    loc = (loc or "").strip()
+    if loc in ("", "--"):
+        return cha
+    return f"{loc}{cha}"
+
+
 def main():
     ap = argparse.ArgumentParser(description="SeedLink time-window miniSEED downloader")
-    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "discovery.ms.ingv.it"),
-                    help="SeedLink server hostname or IP (or set SEEDLINK_HOST)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")))
-    ap.add_argument("--net", default="IV")
-    ap.add_argument("--station", default="BAZZO")
-    ap.add_argument("--channels", default="00HHZ,00HHN,00HHE",
-                    help="comma-separated SeedLink selectors, e.g. 00HHZ,00HHN,00HHE")
+    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST"),
+                    help="SeedLink server hostname or IP (required; or set SEEDLINK_HOST)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")),
+                    help="SeedLink server port (default 18000)")
+    ap.add_argument("--net", required=True, help="network code, e.g. IV")
+    ap.add_argument("--sta", required=True, help="station code, e.g. BAZZO")
+    ap.add_argument("--cha", required=True,
+                    help="channel code(s); one or more separated by ',' or '.', "
+                         "e.g. HHZ,HHN,HHE or HHZ.HHN")
+    ap.add_argument("--loc", help="location code, e.g. 00 (optional; omit for any location)")
     # Either an origin time with offsets, or an explicit start/end
     ap.add_argument("--origin", help="origin time UTC, e.g. 2026-06-13T17:28:12")
     ap.add_argument("--before", type=float, default=10.0, help="seconds before origin")
@@ -102,9 +132,15 @@ def main():
     ap.add_argument("--start", help="explicit window start UTC (overrides --origin)")
     ap.add_argument("--end", help="explicit window end UTC (overrides --origin)")
     ap.add_argument("--out", default="/data", help="output directory")
-    ap.add_argument("--name", help="output filename (default auto)")
-    ap.add_argument("--plot", action="store_true", help="also render a PNG next to the mseed")
+    ap.add_argument("--name", help="output filename (default auto; mseed format only)")
+    ap.add_argument("--format", default="mseed", choices=["mseed", "sac"],
+                    help="output format (default mseed; sac is converted via ObsPy, "
+                         "one file per channel)")
+    ap.add_argument("--plot", action="store_true", help="also render a PNG next to the output")
     args = ap.parse_args()
+
+    if not args.host:
+        ap.error("--host is required (or set the SEEDLINK_HOST environment variable)")
 
     if args.start and args.end:
         start = parse_iso(args.start)
@@ -116,32 +152,64 @@ def main():
     else:
         ap.error("provide --origin (with --before/--after) or both --start and --end")
 
-    channels = [c.strip() for c in args.channels.split(",") if c.strip()]
+    chans = split_channels(args.cha)
+    if not chans:
+        ap.error("--cha is empty")
+    selectors = [selector(args.loc, c) for c in chans]
 
-    print(f"SeedLink {args.host}:{args.port}  {args.net}.{args.station}  {channels}")
+    print(f"SeedLink {args.host}:{args.port}  {args.net}.{args.sta} "
+          f"loc={safe_loc(args.loc)} {chans}")
     print(f"window {start:%Y-%m-%dT%H:%M:%S} -> {end:%Y-%m-%dT%H:%M:%S} UTC")
 
-    server, records, n = download(args.host, args.port, args.net, args.station,
-                                  channels, start, end)
+    server, records, n = download(args.host, args.port, args.net, args.sta,
+                                  selectors, start, end)
     print(f"server: {server}")
     if n == 0:
         sys.stderr.write("no data received (window outside buffer, or wrong station/channels)\n")
         sys.exit(2)
 
     os.makedirs(args.out, exist_ok=True)
-    name = args.name or (f"{args.net}.{args.station}_"
-                         f"{start:%Y%m%dT%H%M%S}-{end:%H%M%S}.mseed")
-    path = os.path.join(args.out, name)
-    with open(path, "wb") as f:
-        f.write(records)
-    print(f"saved {n} records ({len(records)} bytes) -> {path}")
+    stem = f"{args.net}.{args.sta}_{start:%Y%m%dT%H%M%S}-{end:%H%M%S}"
+    plot_source = tmp_path = None
+
+    if args.format == "mseed":
+        # raw passthrough: the records already are valid miniSEED
+        name = args.name or f"{stem}.mseed"
+        plot_source = os.path.join(args.out, name)
+        with open(plot_source, "wb") as f:
+            f.write(records)
+        print(f"saved {n} records ({len(records)} bytes) -> {plot_source}")
+    else:
+        # SAC holds a single trace per file, so convert and split by channel
+        import io
+        from obspy import read as _read
+        st = _read(io.BytesIO(records))
+        st.merge(method=1)
+        for cha_stream in {tr.id for tr in st}:
+            traces = st.select(id=cha_stream).split()
+            multi = len(traces) > 1
+            for idx, tr in enumerate(traces, start=1):
+                suffix = f"__part{idx}" if multi else ""
+                path = os.path.join(args.out, f"{cha_stream}__{stem}{suffix}.sac")
+                tr.write(path, format="SAC")
+                print(f"saved {cha_stream} -> {path}  ({os.path.getsize(path)} bytes)")
+        if args.plot:
+            # plot() reads a file; hand it the stream via a temporary miniSEED
+            import tempfile
+            tmp = tempfile.NamedTemporaryFile(suffix=".mseed", delete=False)
+            st.split().write(tmp.name, format="MSEED")
+            tmp.close()
+            plot_source = tmp_path = tmp.name
 
     if args.plot:
         from plot_waveforms import plot
-        png = os.path.splitext(path)[0] + ".png"
+        png = os.path.join(args.out, f"{stem}.png")
         origin = args.origin and parse_iso(args.origin)
-        plot(path, png, origin=origin)
+        plot(plot_source, png, origin=origin)
         print(f"plot -> {png}")
+
+    if tmp_path:
+        os.unlink(tmp_path)
 
 
 if __name__ == "__main__":

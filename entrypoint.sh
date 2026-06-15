@@ -37,9 +37,12 @@ Examples (run from the project directory):
   docker build -t seedlink-grab .
 
   # download HHZ/HHN/HHE around an origin time (-10s / +30s) and plot
+  # --host/--net/--sta/--cha required; --loc optional; --cha may list channels (',' or '.')
+  # --port defaults to 18000 (basiluzzo); discovery.ms.ingv.it uses 39962
   docker run --rm -v "$PWD/data:/data" \
       seedlink-grab download \
       --host discovery.ms.ingv.it --port 39962 \
+      --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
       --origin 2026-06-13T17:28:12 --before 10 --after 30 --plot
 
   # one miniSEED per channel for an explicit window (NET/STA/CHA/LOC)
@@ -63,8 +66,8 @@ Examples (run from the project directory):
       -e ORIGIN=2026-06-13T17:28:12 seedlink-grab serve
 
 Environment:
-  SEEDLINK_HOST (default discovery.ms.ingv.it)
-  SEEDLINK_PORT (default 39962)
+  SEEDLINK_HOST (required if --host is not given; no default)
+  SEEDLINK_PORT (default 18000)
 EOF
         ;;
     *)
