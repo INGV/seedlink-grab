@@ -38,20 +38,20 @@ Examples (run from the project directory):
 
   # download HHZ/HHN/HHE around an origin time (-10s / +30s) and plot
   docker run --rm -v "$PWD/data:/data" \
-      --add-host=host.docker.internal:host-gateway \
       seedlink-grab download \
+      --host discovery.ms.ingv.it --port 39962 \
       --origin 2026-06-13T17:28:12 --before 10 --after 30 --plot
 
   # one miniSEED per channel for an explicit window (NET/STA/CHA/LOC)
   docker run --rm -v "$PWD/data:/data" \
-      --add-host=host.docker.internal:host-gateway \
       seedlink-grab download-channels \
+      --host discovery.ms.ingv.it --port 39962 \
       --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
       --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
 
   # how far back does the ring buffer go?
-  docker run --rm --add-host=host.docker.internal:host-gateway \
-      seedlink-grab info --net IV --sta BAZZO
+  docker run --rm seedlink-grab info \
+      --host discovery.ms.ingv.it --port 39962 --net IV --sta BAZZO
 
   # just plot an existing file
   docker run --rm -v "$PWD/data:/data" seedlink-grab plot \
@@ -63,8 +63,8 @@ Examples (run from the project directory):
       -e ORIGIN=2026-06-13T17:28:12 seedlink-grab serve
 
 Environment:
-  SEEDLINK_HOST (default host.docker.internal)
-  SEEDLINK_PORT (default 18000)
+  SEEDLINK_HOST (default discovery.ms.ingv.it)
+  SEEDLINK_PORT (default 39962)
 EOF
         ;;
     *)

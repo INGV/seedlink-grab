@@ -88,8 +88,9 @@ def parse_iso(s):
 
 def main():
     ap = argparse.ArgumentParser(description="SeedLink time-window miniSEED downloader")
-    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "host.docker.internal"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")))
+    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "discovery.ms.ingv.it"),
+                    help="SeedLink server hostname or IP (or set SEEDLINK_HOST)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")))
     ap.add_argument("--net", default="IV")
     ap.add_argument("--station", default="BAZZO")
     ap.add_argument("--channels", default="00HHZ,00HHN,00HHE",

@@ -96,8 +96,9 @@ def parse_streams(xml_text):
 def main():
     ap = argparse.ArgumentParser(
         description="Report the SeedLink ring-buffer extent (oldest/newest data per channel)")
-    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "host.docker.internal"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")))
+    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "discovery.ms.ingv.it"),
+                    help="SeedLink server hostname or IP (or set SEEDLINK_HOST)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")))
     ap.add_argument("--net", help="filter by network code")
     ap.add_argument("--sta", help="filter by station code")
     ap.add_argument("--level", default="STREAMS", choices=["STREAMS", "STATIONS"],

@@ -40,8 +40,9 @@ def _safe_loc(loc):
 def main():
     ap = argparse.ArgumentParser(
         description="Download a SeedLink time window and save one miniSEED per channel")
-    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "host.docker.internal"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")))
+    ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST", "discovery.ms.ingv.it"),
+                    help="SeedLink server hostname or IP (or set SEEDLINK_HOST)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")))
     ap.add_argument("--net", required=True, help="network code, e.g. IV")
     ap.add_argument("--sta", required=True, help="station code, e.g. BAZZO")
     ap.add_argument("--cha", required=True,

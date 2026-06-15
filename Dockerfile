@@ -2,8 +2,8 @@ FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     MPLBACKEND=Agg \
-    SEEDLINK_HOST=host.docker.internal \
-    SEEDLINK_PORT=18000
+    SEEDLINK_HOST=discovery.ms.ingv.it \
+    SEEDLINK_PORT=39962
 
 WORKDIR /app
 

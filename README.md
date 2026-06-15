@@ -7,7 +7,11 @@
 
 Download time windows of miniSEED from a SeedLink station and plot the waveforms.
 Built for the Nanometrics Centaur embedded SeedLink server (multi-station handshake),
-reached through a local SSH tunnel.
+reached directly over the network.
+
+The examples below target the SeedLink server `discovery.ms.ingv.it:39962`, which is
+also the default (`SEEDLINK_HOST` / `SEEDLINK_PORT`). Override with `--host` / `--port`
+or the environment variables for any other reachable SeedLink server.
 
 ## Build
 
@@ -71,8 +75,8 @@ newest (`end_time`) data still in the SeedLink ring buffer. Useful to know how f
 back you can request a window before it has rolled out of the buffer.
 
 ```bash
-docker run --rm --add-host=host.docker.internal:host-gateway \
-    seedlink-grab info --net IV --sta BAZZO
+docker run --rm seedlink-grab info \
+    --host discovery.ms.ingv.it --port 39962 --net IV --sta BAZZO
 ```
 
 Output:
@@ -112,7 +116,7 @@ docker run --rm -v "$PWD/data:/data" seedlink-grab plot \
 `download`: `--host --port --net --station --channels --origin --before --after --start --end --out --name --plot`
 `plot`: `--input --out --origin`
 
-Env: `SEEDLINK_HOST` (default `host.docker.internal`), `SEEDLINK_PORT` (default `18000`).
+Env: `SEEDLINK_HOST` (default `discovery.ms.ingv.it`), `SEEDLINK_PORT` (default `39962`).
 
 ## Author
 
