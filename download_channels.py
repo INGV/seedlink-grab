@@ -15,7 +15,8 @@ import sys
 
 from obspy import read
 
-from seedlink_download import download, parse_iso, safe_loc, selector, split_channels
+from seedlink_download import (
+    SeedLinkError, download, parse_iso, safe_loc, selector, split_channels)
 
 
 def main():
@@ -23,10 +24,10 @@ def main():
         description="Download a SeedLink time window and save one miniSEED per channel")
     ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST"),
                     help="SeedLink server hostname or IP (required; or set SEEDLINK_HOST)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")),
-                    help="SeedLink server port (default 18000)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")),
+                    help="SeedLink server port (default 39962)")
     ap.add_argument("--net", required=True, help="network code, e.g. IV")
-    ap.add_argument("--sta", required=True, help="station code, e.g. BAZZO")
+    ap.add_argument("--sta", required=True, help="station code, e.g. MSSA")
     ap.add_argument("--cha", required=True,
                     help="channel code(s); one or more separated by ',' or '.', "
                          "e.g. HHZ,HHN,HHE or HHZ.HHN")
@@ -53,8 +54,12 @@ def main():
           f"loc={safe_loc(args.loc)} {channels}")
     print(f"window {start:%Y-%m-%dT%H:%M:%S} -> {end:%Y-%m-%dT%H:%M:%S} UTC")
 
-    server, records, n = download(args.host, args.port, args.net, args.sta,
-                                  selectors, start, end)
+    try:
+        server, records, n = download(args.host, args.port, args.net, args.sta,
+                                      selectors, start, end)
+    except SeedLinkError as exc:
+        sys.stderr.write(f"error: {exc}\n")
+        sys.exit(2)
     print(f"server: {server}")
     if n == 0:
         sys.stderr.write("no data received (window outside buffer, or wrong station/channels)\n")

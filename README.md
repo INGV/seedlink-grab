@@ -9,10 +9,10 @@ Download time windows of miniSEED from a SeedLink station and plot the waveforms
 Built for the Nanometrics Centaur embedded SeedLink server (multi-station handshake),
 reached directly over the network.
 
-`--host` is required (no default; or set `SEEDLINK_HOST`). `--port` defaults to the
-standard SeedLink port `18000`. Different servers listen on different ports, e.g.
-`basiluzzo.dyn.ingv.it:18000` or `discovery.ms.ingv.it:39962` — pass `--port`
-accordingly. A wrong port shows up as `Connection refused`.
+`--host` is required (no default; or set `SEEDLINK_HOST`). `--port` defaults to `39962`.
+The examples below use the public INGV SeedLink server `discovery.ms.ingv.it:39962`.
+Other servers may listen on a different port — pass `--port` accordingly; a wrong port
+shows up as `Connection refused`.
 
 ## Build
 
@@ -30,21 +30,21 @@ location). `--cha` takes one or more channels separated by `,` or `.`
 ```bash
 docker run --rm -v "$PWD/data:/data" \
     seedlink-grab download \
-    --host basiluzzo.dyn.ingv.it --port 18000 \
-    --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
-    --origin 2026-06-13T17:28:12 --before 10 --after 30 --plot
+    --host discovery.ms.ingv.it --port 39962 \
+    --net IV --sta MSSA --cha HHZ,HHN,HHE \
+    --origin 2026-06-15T12:00:12 --before 10 --after 30 --plot
 ```
 
 Output goes to the bind-mounted `data/` directory:
-- `IV.BAZZO_<start>-<end>.mseed`
-- `IV.BAZZO_<start>-<end>.png`
+- `IV.MSSA_<start>-<end>.mseed`
+- `IV.MSSA_<start>-<end>.png`
 
 Explicit window instead of an origin:
 
 ```bash
-... seedlink-grab download --host basiluzzo.dyn.ingv.it --port 18000 \
-    --net IV --sta BAZZO --cha HHZ.HHN \
-    --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
+... seedlink-grab download --host discovery.ms.ingv.it --port 39962 \
+    --net IV --sta MSSA --cha HHZ.HHN \
+    --start 2026-06-15T12:00:02 --end 2026-06-15T12:00:42
 ```
 
 ## One miniSEED per channel
@@ -57,15 +57,15 @@ one file each. `--cha` accepts multiple channels separated by `,` or `.`.
 ```bash
 docker run --rm -v "$PWD/data:/data" \
     seedlink-grab download-channels \
-    --host basiluzzo.dyn.ingv.it --port 18000 \
-    --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
-    --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
+    --host discovery.ms.ingv.it --port 39962 \
+    --net IV --sta MSSA --cha HHZ,HHN,HHE \
+    --start 2026-06-15T12:00:02 --end 2026-06-15T12:00:42
 ```
 
-Output (one per channel):
-- `IV.BAZZO.00.HHZ__20260613T172802-20260613T172842.mseed`
-- `IV.BAZZO.00.HHN__20260613T172802-20260613T172842.mseed`
-- `IV.BAZZO.00.HHE__20260613T172802-20260613T172842.mseed`
+Output (one per channel; `MSSA` has a blank location, shown as `--`):
+- `IV.MSSA.--.HHZ__20260615T120002-20260615T120042.mseed`
+- `IV.MSSA.--.HHN__20260615T120002-20260615T120042.mseed`
+- `IV.MSSA.--.HHE__20260615T120002-20260615T120042.mseed`
 
 Omit `--loc` (or pass `--loc --`) to match any/blank location code.
 
@@ -76,9 +76,9 @@ contiguous segment (`...__part1.sac`, `...__part2.sac`, ...).
 ```bash
 docker run --rm -v "$PWD/data:/data" \
     seedlink-grab download-channels \
-    --host basiluzzo.dyn.ingv.it --port 18000 \
-    --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
-    --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42 --format sac
+    --host discovery.ms.ingv.it --port 39962 \
+    --net IV --sta MSSA --cha HHZ,HHN,HHE \
+    --start 2026-06-15T12:00:02 --end 2026-06-15T12:00:42 --format sac
 ```
 
 `download-channels`: `--host --port --net --sta --cha --loc --start --end --out --format`
@@ -91,17 +91,17 @@ back you can request a window before it has rolled out of the buffer.
 
 ```bash
 docker run --rm seedlink-grab info \
-    --host discovery.ms.ingv.it --port 39962 --net IV --sta BAZZO
+    --host discovery.ms.ingv.it --port 39962 --net IV --sta MSSA
 ```
 
 Output:
 ```
 CHANNEL                BEGIN (UTC)            END (UTC)
-IV.BAZZO.00.HHE        2026-06-13 10:02:11    2026-06-15 08:41:55
-IV.BAZZO.00.HHN        2026-06-13 10:02:11    2026-06-15 08:41:55
-IV.BAZZO.00.HHZ        2026-06-13 10:02:11    2026-06-15 08:41:55
+IV.MSSA.--.HHE         2026/06/14 10:18:46    2026/06/15 14:15:23
+IV.MSSA.--.HHN         2026/06/14 10:18:45    2026/06/15 14:15:15
+IV.MSSA.--.HHZ         2026/06/14 10:18:39    2026/06/15 14:15:21
 
-oldest data available in buffer: 2026-06-13 10:02:11 UTC
+oldest data available in buffer: 2026/06/14 10:18:39 UTC
 ```
 
 Use `--raw` to dump the full INFO XML. `info`: `--host --port --net --sta --level --raw`
@@ -110,7 +110,7 @@ Use `--raw` to dump the full INFO XML. `info`: `--host --port --net --sta --leve
 
 ```bash
 docker run --rm -p 8080:8080 -v "$PWD/data:/data" \
-    -e ORIGIN=2026-06-13T17:28:12 seedlink-grab serve
+    -e ORIGIN=2026-06-15T12:00:12 seedlink-grab serve
 ```
 
 Open http://localhost:8080. Pick a file from the dropdown (defaults to the most
@@ -122,8 +122,8 @@ Requires internet in the browser (Plotly is loaded from CDN).
 
 ```bash
 docker run --rm -v "$PWD/data:/data" seedlink-grab plot \
-    --input /data/IV.BAZZO_20260613T172802-172842.mseed \
-    --origin 2026-06-13T17:28:12
+    --input /data/IV.MSSA_20260615T120002-120042.mseed \
+    --origin 2026-06-15T12:00:12
 ```
 
 ## Options
@@ -134,7 +134,7 @@ docker run --rm -v "$PWD/data:/data" seedlink-grab plot \
 `--format` (both `download` and `download-channels`): `mseed` (default) or `sac`. SAC is
 converted with ObsPy; one file per channel (and per contiguous segment if gappy).
 
-Env: `SEEDLINK_HOST` (required if `--host` is omitted; no default), `SEEDLINK_PORT` (default `18000`).
+Env: `SEEDLINK_HOST` (required if `--host` is omitted; no default), `SEEDLINK_PORT` (default `39962`).
 
 ## Author
 

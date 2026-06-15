@@ -15,13 +15,24 @@ PACKET_LEN = 520          # 8-byte SeedLink header + 512-byte miniSEED record
 MINISEED_LEN = 512
 
 
+class SeedLinkError(RuntimeError):
+    """A SeedLink server refused or dropped the connection."""
+
+
 def _send(sock, line, wait=0.3):
-    sock.sendall(line.encode("ascii") + b"\r\n")
-    time.sleep(wait)
     try:
+        sock.sendall(line.encode("ascii") + b"\r\n")
+        time.sleep(wait)
         return sock.recv(4096)
     except socket.timeout:
         return b""
+    except (BrokenPipeError, ConnectionResetError) as exc:
+        # the server closed the connection mid-handshake
+        raise SeedLinkError(
+            f"connection closed by the server while sending {line.split()[0]!r} "
+            f"({exc}). The SeedLink server is reachable but rejected the session - "
+            f"it may restrict access by IP or require a tunnel into its network."
+        ) from exc
 
 
 def _sl_time(dt):
@@ -33,12 +44,22 @@ def download(host, port, net, station, channels, start, end, timeout=10.0):
     sock.settimeout(timeout)
 
     banner = _send(sock, "HELLO")
-    server = banner.decode("latin-1").strip().splitlines()[0] if banner else "?"
+    if not banner or b"ERROR" in banner:
+        sock.close()
+        raise SeedLinkError(
+            f"server did not accept HELLO (replied {banner!r}). The host is reachable "
+            f"but is not serving SeedLink to this client - it may restrict access by IP "
+            f"or require a tunnel into its network."
+        )
+    server = banner.decode("latin-1").strip().splitlines()[0]
 
     resp = _send(sock, f"STATION {station} {net}")
-    if b"ERROR" in resp:
+    if b"OK" not in resp:
         sock.close()
-        raise RuntimeError(f"STATION rejected: {resp!r}")
+        raise SeedLinkError(
+            f"STATION {net}.{station} rejected (replied {resp!r}); "
+            f"the station may not be served by this server."
+        )
 
     for chan in channels:
         r = _send(sock, f"SELECT {chan}")
@@ -117,10 +138,10 @@ def main():
     ap = argparse.ArgumentParser(description="SeedLink time-window miniSEED downloader")
     ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST"),
                     help="SeedLink server hostname or IP (required; or set SEEDLINK_HOST)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")),
-                    help="SeedLink server port (default 18000)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")),
+                    help="SeedLink server port (default 39962)")
     ap.add_argument("--net", required=True, help="network code, e.g. IV")
-    ap.add_argument("--sta", required=True, help="station code, e.g. BAZZO")
+    ap.add_argument("--sta", required=True, help="station code, e.g. MSSA")
     ap.add_argument("--cha", required=True,
                     help="channel code(s); one or more separated by ',' or '.', "
                          "e.g. HHZ,HHN,HHE or HHZ.HHN")
@@ -161,8 +182,12 @@ def main():
           f"loc={safe_loc(args.loc)} {chans}")
     print(f"window {start:%Y-%m-%dT%H:%M:%S} -> {end:%Y-%m-%dT%H:%M:%S} UTC")
 
-    server, records, n = download(args.host, args.port, args.net, args.sta,
-                                  selectors, start, end)
+    try:
+        server, records, n = download(args.host, args.port, args.net, args.sta,
+                                      selectors, start, end)
+    except SeedLinkError as exc:
+        sys.stderr.write(f"error: {exc}\n")
+        sys.exit(2)
     print(f"server: {server}")
     if n == 0:
         sys.stderr.write("no data received (window outside buffer, or wrong station/channels)\n")

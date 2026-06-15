@@ -38,36 +38,36 @@ Examples (run from the project directory):
 
   # download HHZ/HHN/HHE around an origin time (-10s / +30s) and plot
   # --host/--net/--sta/--cha required; --loc optional; --cha may list channels (',' or '.')
-  # --port defaults to 18000 (basiluzzo); discovery.ms.ingv.it uses 39962
+  # --port defaults to 39962 (discovery.ms.ingv.it); other servers may differ
   docker run --rm -v "$PWD/data:/data" \
       seedlink-grab download \
       --host discovery.ms.ingv.it --port 39962 \
-      --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
-      --origin 2026-06-13T17:28:12 --before 10 --after 30 --plot
+      --net IV --sta MSSA --cha HHZ,HHN,HHE \
+      --origin 2026-06-15T12:00:12 --before 10 --after 30 --plot
 
-  # one miniSEED per channel for an explicit window (NET/STA/CHA/LOC)
+  # one miniSEED per channel for an explicit window (NET/STA/CHA, optional LOC)
   docker run --rm -v "$PWD/data:/data" \
       seedlink-grab download-channels \
       --host discovery.ms.ingv.it --port 39962 \
-      --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
-      --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
+      --net IV --sta MSSA --cha HHZ,HHN,HHE \
+      --start 2026-06-15T12:00:02 --end 2026-06-15T12:00:42
 
   # how far back does the ring buffer go?
   docker run --rm seedlink-grab info \
-      --host discovery.ms.ingv.it --port 39962 --net IV --sta BAZZO
+      --host discovery.ms.ingv.it --port 39962 --net IV --sta MSSA
 
   # just plot an existing file
   docker run --rm -v "$PWD/data:/data" seedlink-grab plot \
-      --input /data/IV.BAZZO_20260613T172802-172842.mseed \
-      --origin 2026-06-13T17:28:12
+      --input /data/IV.MSSA_20260615T120002-120042.mseed \
+      --origin 2026-06-15T12:00:12
 
   # interactive viewer on http://localhost:8080
   docker run --rm -p 8080:8080 -v "$PWD/data:/data" \
-      -e ORIGIN=2026-06-13T17:28:12 seedlink-grab serve
+      -e ORIGIN=2026-06-15T12:00:12 seedlink-grab serve
 
 Environment:
   SEEDLINK_HOST (required if --host is not given; no default)
-  SEEDLINK_PORT (default 18000)
+  SEEDLINK_PORT (default 39962)
 EOF
         ;;
     *)

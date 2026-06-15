@@ -98,8 +98,8 @@ def main():
         description="Report the SeedLink ring-buffer extent (oldest/newest data per channel)")
     ap.add_argument("--host", default=os.environ.get("SEEDLINK_HOST"),
                     help="SeedLink server hostname or IP (required; or set SEEDLINK_HOST)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "18000")),
-                    help="SeedLink server port (default 18000)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SEEDLINK_PORT", "39962")),
+                    help="SeedLink server port (default 39962)")
     ap.add_argument("--net", help="filter by network code")
     ap.add_argument("--sta", help="filter by station code")
     ap.add_argument("--level", default="STREAMS", choices=["STREAMS", "STATIONS"],
