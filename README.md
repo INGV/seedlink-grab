@@ -9,9 +9,10 @@ Download time windows of miniSEED from a SeedLink station and plot the waveforms
 Built for the Nanometrics Centaur embedded SeedLink server (multi-station handshake),
 reached directly over the network.
 
-The examples below target the SeedLink server `discovery.ms.ingv.it:39962`, which is
-also the default (`SEEDLINK_HOST` / `SEEDLINK_PORT`). Override with `--host` / `--port`
-or the environment variables for any other reachable SeedLink server.
+`--host` is required (no default; or set `SEEDLINK_HOST`). `--port` defaults to the
+standard SeedLink port `18000`. Different servers listen on different ports, e.g.
+`basiluzzo.dyn.ingv.it:18000` or `discovery.ms.ingv.it:39962` — pass `--port`
+accordingly. A wrong port shows up as `Connection refused`.
 
 ## Build
 
@@ -21,11 +22,16 @@ docker build -t seedlink-grab .
 
 ## Download + plot
 
-Window is `origin - before` to `origin + after` (seconds). `--plot` renders a PNG.
+`--net`, `--sta` and `--cha` are required; `--loc` is optional (omit for any
+location). `--cha` takes one or more channels separated by `,` or `.`
+(e.g. `HHZ,HHN,HHE` or `HHZ.HHN`). Window is `origin - before` to `origin + after`
+(seconds); `--plot` renders a PNG.
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
     seedlink-grab download \
+    --host basiluzzo.dyn.ingv.it --port 18000 \
+    --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
     --origin 2026-06-13T17:28:12 --before 10 --after 30 --plot
 ```
 
@@ -36,25 +42,22 @@ Output goes to the bind-mounted `data/` directory:
 Explicit window instead of an origin:
 
 ```bash
-... seedlink-grab download --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
-```
-
-Other stations / channels:
-
-```bash
-... seedlink-grab download --net IV --station BAZZO \
-    --channels 00HHZ,00HHN,00HHE --origin ... --plot
+... seedlink-grab download --host basiluzzo.dyn.ingv.it --port 18000 \
+    --net IV --sta BAZZO --cha HHZ.HHN \
+    --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
 ```
 
 ## One miniSEED per channel
 
 When you need an explicit start/end window and a separate file for each channel,
-use `download-channels`. You pass `NET / STA / CHA / LOC` and the time window;
-the tool splits the SeedLink stream by channel (ObsPy) and writes one file each.
+use `download-channels`. You pass `NET / STA / CHA` (required) plus an optional `LOC`
+and the time window; the tool splits the SeedLink stream by channel (ObsPy) and writes
+one file each. `--cha` accepts multiple channels separated by `,` or `.`.
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
     seedlink-grab download-channels \
+    --host basiluzzo.dyn.ingv.it --port 18000 \
     --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
     --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42
 ```
@@ -64,9 +67,21 @@ Output (one per channel):
 - `IV.BAZZO.00.HHN__20260613T172802-20260613T172842.mseed`
 - `IV.BAZZO.00.HHE__20260613T172802-20260613T172842.mseed`
 
-Use `--loc --` (or `--loc ''`) for a blank location code.
+Omit `--loc` (or pass `--loc --`) to match any/blank location code.
 
-`download-channels`: `--host --port --net --sta --cha --loc --start --end --out`
+Add `--format sac` to write SAC instead of miniSEED (converted with ObsPy). Since SAC
+holds a single trace per file, a channel with internal gaps yields one file per
+contiguous segment (`...__part1.sac`, `...__part2.sac`, ...).
+
+```bash
+docker run --rm -v "$PWD/data:/data" \
+    seedlink-grab download-channels \
+    --host basiluzzo.dyn.ingv.it --port 18000 \
+    --net IV --sta BAZZO --loc 00 --cha HHZ,HHN,HHE \
+    --start 2026-06-13T17:28:02 --end 2026-06-13T17:28:42 --format sac
+```
+
+`download-channels`: `--host --port --net --sta --cha --loc --start --end --out --format`
 
 ## Buffer extent (oldest data available)
 
@@ -113,10 +128,13 @@ docker run --rm -v "$PWD/data:/data" seedlink-grab plot \
 
 ## Options
 
-`download`: `--host --port --net --station --channels --origin --before --after --start --end --out --name --plot`
+`download`: `--host --port --net --sta --cha --loc --origin --before --after --start --end --out --name --format --plot`
 `plot`: `--input --out --origin`
 
-Env: `SEEDLINK_HOST` (default `discovery.ms.ingv.it`), `SEEDLINK_PORT` (default `39962`).
+`--format` (both `download` and `download-channels`): `mseed` (default) or `sac`. SAC is
+converted with ObsPy; one file per channel (and per contiguous segment if gappy).
+
+Env: `SEEDLINK_HOST` (required if `--host` is omitted; no default), `SEEDLINK_PORT` (default `18000`).
 
 ## Author
 
